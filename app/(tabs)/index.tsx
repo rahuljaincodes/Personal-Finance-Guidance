@@ -1,98 +1,217 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import { useAuth } from '@/contexts/AuthContext';
+import { supabase } from '@/lib/supabase';
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+    RefreshControl,
+    ScrollView,
+    StyleSheet,
+    Text,
+    View,
+} from 'react-native';
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+interface DashboardData {
+  totalAssets: number;
+  totalDebts: number;
+  netWorth: number;
+  assetsByCategory: Record<string, number>;
+  assetsByCountry: Record<string, number>;
+}
 
-export default function HomeScreen() {
+export default function DashboardScreen() {
+  const { user } = useAuth();
+  const [data, setData] = useState<DashboardData>({
+    totalAssets: 0,
+    totalDebts: 0,
+    netWorth: 0,
+    assetsByCategory: {},
+    assetsByCountry: {},
+  });
+  const [refreshing, setRefreshing] = useState(false);
+
+  const fetchDashboard = useCallback(async () => {
+    if (!user) return;
+
+    const [assetsRes, debtsRes] = await Promise.all([
+      supabase.from('assets').select('*').eq('user_id', user.id),
+      supabase.from('debts').select('*').eq('user_id', user.id),
+    ]);
+
+    const assets = assetsRes.data ?? [];
+    const debts = debtsRes.data ?? [];
+
+    const totalAssets = assets.reduce(
+      (sum, a) => sum + a.quantity * (a.current_price ?? a.purchase_price ?? 0),
+      0
+    );
+    const totalDebts = debts.reduce((sum, d) => sum + d.outstanding_balance, 0);
+
+    const assetsByCategory: Record<string, number> = {};
+    const assetsByCountry: Record<string, number> = {};
+    for (const a of assets) {
+      const value = a.quantity * (a.current_price ?? a.purchase_price ?? 0);
+      assetsByCategory[a.category] = (assetsByCategory[a.category] ?? 0) + value;
+      assetsByCountry[a.country_code] = (assetsByCountry[a.country_code] ?? 0) + value;
+    }
+
+    setData({
+      totalAssets,
+      totalDebts,
+      netWorth: totalAssets - totalDebts,
+      assetsByCategory,
+      assetsByCountry,
+    });
+  }, [user]);
+
+  useEffect(() => {
+    fetchDashboard();
+  }, [fetchDashboard]);
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await fetchDashboard();
+    setRefreshing(false);
+  };
+
+  const formatCurrency = (amount: number) =>
+    new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
+
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+    <ScrollView
+      style={styles.container}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
+      {/* Net Worth Card */}
+      <View style={styles.netWorthCard}>
+        <Text style={styles.netWorthLabel}>Net Worth</Text>
+        <Text style={styles.netWorthValue}>{formatCurrency(data.netWorth)}</Text>
+      </View>
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+      {/* Summary Cards */}
+      <View style={styles.row}>
+        <View style={[styles.card, styles.assetCard]}>
+          <Text style={styles.cardLabel}>Total Assets</Text>
+          <Text style={styles.cardValue}>{formatCurrency(data.totalAssets)}</Text>
+        </View>
+        <View style={[styles.card, styles.debtCard]}>
+          <Text style={styles.cardLabel}>Total Debts</Text>
+          <Text style={styles.cardValue}>{formatCurrency(data.totalDebts)}</Text>
+        </View>
+      </View>
+
+      {/* Asset Breakdown by Category */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>By Category</Text>
+        {Object.entries(data.assetsByCategory).length === 0 ? (
+          <Text style={styles.emptyText}>No assets yet. Add your first asset!</Text>
+        ) : (
+          Object.entries(data.assetsByCategory).map(([category, value]) => (
+            <View key={category} style={styles.breakdownRow}>
+              <Text style={styles.breakdownLabel}>{category.replace('_', ' ')}</Text>
+              <Text style={styles.breakdownValue}>{formatCurrency(value)}</Text>
+            </View>
+          ))
+        )}
+      </View>
+
+      {/* Asset Breakdown by Country */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>By Country</Text>
+        {Object.entries(data.assetsByCountry).length === 0 ? (
+          <Text style={styles.emptyText}>No assets yet.</Text>
+        ) : (
+          Object.entries(data.assetsByCountry).map(([country, value]) => (
+            <View key={country} style={styles.breakdownRow}>
+              <Text style={styles.breakdownLabel}>{country}</Text>
+              <Text style={styles.breakdownValue}>{formatCurrency(value)}</Text>
+            </View>
+          ))
+        )}
+      </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
+  container: {
+    flex: 1,
+    backgroundColor: '#f5f5f5',
+    padding: 16,
+  },
+  netWorthCard: {
+    backgroundColor: '#1a1a2e',
+    borderRadius: 16,
+    padding: 24,
     alignItems: 'center',
-    gap: 8,
+    marginBottom: 16,
   },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
+  netWorthLabel: {
+    color: '#aaa',
+    fontSize: 14,
+    marginBottom: 4,
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  netWorthValue: {
+    color: '#fff',
+    fontSize: 36,
+    fontWeight: 'bold',
+  },
+  row: {
+    flexDirection: 'row',
+    gap: 12,
+    marginBottom: 16,
+  },
+  card: {
+    flex: 1,
+    borderRadius: 12,
+    padding: 16,
+  },
+  assetCard: {
+    backgroundColor: '#e8f5e9',
+  },
+  debtCard: {
+    backgroundColor: '#fce4ec',
+  },
+  cardLabel: {
+    fontSize: 13,
+    color: '#666',
+    marginBottom: 4,
+  },
+  cardValue: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#333',
+  },
+  section: {
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 16,
+  },
+  sectionTitle: {
+    fontSize: 17,
+    fontWeight: '600',
+    marginBottom: 12,
+    color: '#333',
+  },
+  breakdownRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f0f0f0',
+  },
+  breakdownLabel: {
+    fontSize: 15,
+    color: '#555',
+    textTransform: 'capitalize',
+  },
+  breakdownValue: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#333',
+  },
+  emptyText: {
+    color: '#999',
+    fontSize: 14,
+    textAlign: 'center',
+    paddingVertical: 16,
   },
 });

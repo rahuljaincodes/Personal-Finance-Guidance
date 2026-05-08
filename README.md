@@ -1,50 +1,110 @@
-# Welcome to your Expo app 👋
+# Personal Finance Guidance
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+A cross-platform (iOS & Android) personal finance tracker built with React Native, Expo, and Supabase. Track assets, debts, and income across multiple countries with free-tier market data.
 
-## Get started
+## Tech Stack
 
-1. Install dependencies
+| Layer | Tool | Cost |
+|-------|------|------|
+| Mobile App | React Native + Expo | Free/open-source |
+| Backend | Supabase Free Plan | Free tier |
+| Database | PostgreSQL (Supabase) | Free tier |
+| Auth | Supabase Auth | Free tier |
+| Crypto | CoinGecko API | Free tier |
+| Currency | ExchangeRate-API | Free tier |
+| Stocks | Alpha Vantage Free | Free tier |
+| Mutual Funds | AMFI India NAV feed | Free/public |
+| Metals | MetalpriceAPI | Free tier |
 
-   ```bash
-   npm install
-   ```
+## Project Structure
 
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```
+├── app/
+│   ├── (auth)/           # Login & signup screens
+│   ├── (tabs)/           # Main tab screens
+│   │   ├── index.tsx     # Dashboard (net worth, breakdowns)
+│   │   ├── assets.tsx    # Asset management
+│   │   ├── debts.tsx     # Debt tracking
+│   │   ├── income.tsx    # Income sources
+│   │   └── settings.tsx  # Profile & preferences
+│   └── _layout.tsx       # Root layout with auth guard
+├── contexts/
+│   └── AuthContext.tsx    # Auth state management
+├── lib/
+│   └── supabase.ts       # Supabase client config
+├── services/
+│   ├── crypto.ts         # CoinGecko API
+│   ├── currency.ts       # ExchangeRate API
+│   ├── metals.ts         # MetalpriceAPI
+│   ├── mutual-funds.ts   # AMFI NAV feed
+│   └── stocks.ts         # Alpha Vantage API
+├── supabase/
+│   └── schema.sql        # Database schema + RLS policies
+└── types/
+    └── database.ts       # TypeScript types for Supabase
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+## Setup
 
-## Learn more
+### 1. Install dependencies
 
-To learn more about developing your project with Expo, look at the following resources:
+```bash
+npm install
+```
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+### 2. Create Supabase project
 
-## Join the community
+1. Go to [supabase.com](https://supabase.com) and create a free project.
+2. Go to **SQL Editor** and run the contents of `supabase/schema.sql`.
+3. Copy your **Project URL** and **anon key** from Settings > API.
 
-Join our community of developers creating universal apps.
+### 3. Configure environment
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+```bash
+cp .env.example .env
+```
+
+Edit `.env` with your Supabase credentials:
+
+```
+EXPO_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
+EXPO_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
+```
+
+### 4. Run the app
+
+```bash
+npx expo start
+```
+
+- Press `a` for Android (Expo Go)
+- Press `i` for iOS (Expo Go, macOS only)
+- Press `w` for web
+
+## MVP Features
+
+- Email/password authentication
+- Manual asset entry (stocks, ETFs, crypto, mutual funds, real estate, etc.)
+- Manual debt tracking (credit cards, mortgages, loans)
+- Income source management with frequency-based calculations
+- Net worth dashboard with category and country breakdowns
+- Multi-country support (US, India, UK, Canada, Australia)
+- Pull-to-refresh on all screens
+- Long-press to delete entries
+
+## Market Data APIs (Free Tier)
+
+| Data | Source | Refresh |
+|------|--------|---------|
+| Crypto | CoinGecko | 30-60 min |
+| Currency | ExchangeRate-API | Daily |
+| Stocks/ETFs | Alpha Vantage | Manual / few hours |
+| Mutual Funds | AMFI NAV | Daily |
+| Gold/Silver | MetalpriceAPI | Daily |
+
+## Security
+
+- Supabase Row Level Security (RLS) on all user tables
+- API keys stored as environment variables, not in source code
+- Users can only access their own financial data
+- Auth state managed via secure session tokens
